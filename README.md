@@ -103,18 +103,28 @@ python -m app.cli doctor
 
 ## 4. Hướng dẫn vận hành (CLI & Local Web App)
 
-### Cách 1: Chạy nhanh trên Windows bằng script
+### Cách 1: Một lệnh duy nhất (`start.bat`)
 
-- **CMD (double-click hoặc chạy từ Command Prompt):**
-  ```bat
-  run.bat
-  ```
-- **PowerShell:**
-  ```powershell
-  .\run.ps1
-  ```
+Từ **PowerShell** hoặc **CMD** trong thư mục dự án (hoặc double-click trực tiếp `start.bat`):
 
-Script sẽ kiểm tra `.venv`, chạy `doctor` và mở Local Web App tại `http://127.0.0.1:8000`. **Hệ thống không tự quét tin khi khởi động** — hãy nhấn **Quét tin mới nhất** khi cần.
+```powershell
+# Khởi động 1 bước: tự kiểm tra .venv/.env, chạy doctor và mở Local Web App (KHÔNG tự quét tin)
+.\start.bat
+
+# Tùy chọn: quét thủ công 1 lần rồi mở Web UI luôn
+.\start.bat --scan         # Quét thật bằng Gemini (cần GEMINI_API_KEY trong .env)
+.\start.bat --mock         # Quét RSS thật + báo cáo mô phỏng (không tốn quota)
+.\start.bat --dry-run      # Chỉ thu thập + dedup + NLP rồi mở Web UI
+
+# Gọi nhanh mọi lệnh CLI khác qua cùng 1 điểm vào
+.\start.bat doctor
+.\start.bat scan
+.\start.bat history
+.\start.bat report
+.\start.bat test
+```
+
+> **Lưu ý trên Windows:** Không gõ chữ `start` trần không có `.\` hay `.bat` vì cả CMD (`START`) lẫn PowerShell (`Start-Process`) đều dành riêng từ khóa `start` cho lệnh hệ thống. Hãy dùng `.\start.bat` (hoặc `python -m app.cli start`). `run.bat` và `.\run.ps1` vẫn hoạt động và tự gọi thẳng sang `start.bat`.
 
 ### Cách 2: Chạy trực tiếp bằng CLI
 

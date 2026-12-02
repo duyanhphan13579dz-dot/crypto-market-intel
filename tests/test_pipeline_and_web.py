@@ -200,3 +200,14 @@ def test_web_app_routes_render_and_never_expose_api_key(tmp_path: Path) -> None:
     detail_resp = client.get(f"/articles/{articles[0]['id']}")
     assert detail_resp.status_code == 200
     assert secret_key not in detail_resp.text
+
+
+def test_cli_unified_start_parser() -> None:
+    from app.cli import build_parser
+
+    parser = build_parser()
+    args = parser.parse_args(["start", "--scan", "--port", "8088", "--no-browser"])
+    assert args.command == "start"
+    assert args.scan is True
+    assert args.port == 8088
+    assert args.no_browser is True

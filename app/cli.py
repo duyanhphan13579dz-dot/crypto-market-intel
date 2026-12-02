@@ -197,6 +197,26 @@ def _cmd_doctor(args: argparse.Namespace, service: IntelligenceService) -> int:
     return 0
 
 
+def _cmd_start(args: argparse.Namespace, service: IntelligenceService) -> int:
+    """Unified one-command launcher: doctor check, optional manual scan, then serve Web UI."""
+    _cmd_doctor(args, service)
+    if args.scan or args.mock or args.dry_run:
+        scan_args = argparse.Namespace(
+            dry_run=bool(args.dry_run),
+            mock=bool(args.mock),
+            retry_failed=bool(args.retry_failed),
+            source=args.source,
+        )
+        _cmd_scan(scan_args, service)
+
+    serve_args = argparse.Namespace(
+        host=args.host,
+        port=args.port,
+        open=not bool(args.no_browser),
+    )
+    return _cmd_serve(serve_args, service)
+
+
 def _cmd_reanalyze(args: argparse.Namespace, service: IntelligenceService) -> int:
     ok = service.repo.mark_manual_reanalyze(args.article_id, flag=not args.clear)
     if not ok:
@@ -233,6 +253,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("doctor", help="Kiểm tra cấu hình, nguồn dữ liệu, SQLite và API key")
 
+    p_start = subparsers.add_parser(
+        "start",
+        help="Lệnh gom 1 bước: kiểm tra hệ thống (doctor), tùy chọn quét thủ công và mở Local Web App",
+    )
+    p_start.add_argument("--scan", action="store_true", help="Chạy 1 lượt quét thủ công trước khi mở Web UI")
+    p_start.add_argument("--mock", action="store_true", help="Chạy 1 lượt quét chế độ mock trước khi mở Web UI")
+    p_start.add_argument("--dry-run", action="store_true", help="Chạy 1 lượt dry-run trước khi mở Web UI")
+    p_start.add_argument("--retry-failed", action="store_true", help="Kèm thử phân tích lại các bài từng lỗi")
+    p_start.add_argument("--source", action="append", help="Chỉ quét một hoặc nhiều source ID cụ thể")
+    p_start.add_argument("--host", default=None, help="Host bind (mặc định 127.0.0.1)")
+    p_start.add_argument("--port", type=int, default=None, help="Port bind (mặc định 8000)")
+    p_start.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+
     p_re = subparsers.add_parser("reanalyze", help="Đánh dấu thủ công một bài viết để phân tích lại ở lượt quét tới")
     p_re.add_argument("article_id", type=int, help="ID nội bộ của bài viết trong SQLite")
     p_re.add_argument("--clear", action="store_true", help="Hủy đánh dấu phân tích lại")
@@ -249,6 +282,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     service = IntelligenceService(settings)
 
     handlers = {
+        "start": _cmd_start,
         "scan": _cmd_scan,
         "serve": _cmd_serve,
         "history": _cmd_history,
