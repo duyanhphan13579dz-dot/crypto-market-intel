@@ -32,8 +32,7 @@ if not exist ".env" (
 
 set "FIRST=%~1"
 if /I "%FIRST%"=="test" (
-    shift
-    "%PY_CMD%" -m pytest -v %*
+    "%PY_CMD%" -m pytest -v %2 %3 %4 %5 %6 %7 %8 %9
     exit /b %errorlevel%
 )
 
