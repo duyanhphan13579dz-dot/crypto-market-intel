@@ -184,6 +184,7 @@ a:hover {
   border: 1px solid transparent;
   font-weight: 600;
   font-size: 0.94rem;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, opacity 0.15s ease;
 }
