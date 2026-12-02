@@ -1,0 +1,4 @@
+# Optional heavy local NLP dependencies (only install if using NLP_ENGINE=cryptobert or finbert)
+# Requires ~2-4 GB disk space and sufficient RAM.
+transformers>=4.45.0,<5.0.0
+torch>=2.4.0,<3.0.0

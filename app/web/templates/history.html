@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Lịch Sử Quét — Local Crypto Market Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Lịch Sử Các Lượt Quét</h1>
+    <p class="subtitle">Tất cả lượt chạy CLI và Web được lưu bền vững trong SQLite và có thể mở lại sau khi khởi động lại.</p>
+  </div>
+  <a class="btn btn-primary" href="/">Quét mới tại Dashboard</a>
+</div>
+
+<div class="card">
+  {% if runs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Run ID</th>
+          <th>Thời điểm (UTC)</th>
+          <th>Nguồn kích hoạt / Mode</th>
+          <th>Trạng thái</th>
+          <th>Thu thập / Mới / Trùng / Lọc / Phân tích</th>
+          <th>Lỗi / Ghi chú</th>
+          <th>Báo cáo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in runs %}
+        <tr>
+          <td><code>{{ run.id }}</code></td>
+          <td>{{ run.started_at }}</td>
+          <td>{{ run.trigger_source }} • <code>{{ run.mode }}</code></td>
+          <td>
+            {% if run.status == 'completed' %}
+              <span class="badge badge-ok">{{ run.status }}</span>
+            {% elif run.status in ('no_new_articles', 'dry_run_done', 'partial_error') %}
+              <span class="badge badge-warn">{{ run.status }}</span>
+            {% elif run.status == 'failed' %}
+              <span class="badge badge-err">{{ run.status }}</span>
+            {% else %}
+              <span class="badge badge-muted">{{ run.status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ run.articles_fetched }} /
+            <strong>{{ run.articles_new }}</strong> /
+            {{ run.articles_duplicate }} /
+            {{ run.articles_filtered }} /
+            <strong>{{ run.articles_analyzed }}</strong>
+          </td>
+          <td class="subtitle">{{ run.error_summary or '-' }}</td>
+          <td>
+            {% if run.id in report_run_ids %}
+              <a class="btn btn-secondary" style="padding:5px 10px;font-size:0.82rem;" href="/reports/{{ run.id }}">Mở báo cáo</a>
+            {% else %}
+              <a href="/articles?run_id={{ run.id }}">Xem bài viết</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">Chưa có lượt quét nào trong lịch sử.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Local Crypto Market Intelligence{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span>Crypto Market Intel</span>
+        <span class="brand-pill">Local • Manual Only</span>
+      </a>
+      <nav class="nav">
+        <a href="/" class="{% if active_nav == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="/reports" class="{% if active_nav == 'reports' %}active{% endif %}">Báo cáo</a>
+        <a href="/history" class="{% if active_nav == 'history' %}active{% endif %}">Lịch sử quét</a>
+        <a href="/articles" class="{% if active_nav == 'articles' %}active{% endif %}">Kho bài viết</a>
+        <a href="/config" class="{% if active_nav == 'config' %}active{% endif %}">Cấu hình &amp; Doctor</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

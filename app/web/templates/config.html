@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Cấu Hình &amp; Chẩn Đoán — Local Crypto Market Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Cấu Hình Hệ Thống &amp; Chẩn Đoán (Doctor)</h1>
+    <p class="subtitle">Giá trị API key được ẩn hoàn toàn vì lý do bảo mật. Chỉnh sửa trực tiếp trong file <code>.env</code> và <code>config/sources.yaml</code>.</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Kiểm tra tình trạng hệ thống</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Hạng mục</th>
+          <th>Trạng thái</th>
+          <th>Chi tiết</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for chk in checks %}
+        <tr>
+          <td><strong>{{ chk.name }}</strong></td>
+          <td>
+            {% if chk.status == 'ok' %}
+              <span class="badge badge-ok">OK</span>
+            {% elif chk.status == 'warning' %}
+              <span class="badge badge-warn">WARNING</span>
+            {% else %}
+              <span class="badge badge-err">ERROR</span>
+            {% endif %}
+          </td>
+          <td>{{ chk.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Tham số hiện tại (đã ẩn bí mật)</h3>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          {% for k, v in config_summary.items() %}
+          <tr>
+            <td><code>{{ k }}</code></td>
+            <td>{{ v }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Hướng dẫn cấu hình trên Windows</h3>
+    <ol>
+      <li>Sao chép <code>.env.example</code> thành <code>.env</code> ở thư mục gốc dự án.</li>
+      <li>Điền <code>GEMINI_API_KEY</code> (và tùy chọn <code>X_BEARER_TOKEN</code>, <code>CRYPTOQUANT_API_KEY</code>).</li>
+      <li>Đổi model nếu cần bằng biến <code>GEMINI_MODEL</code> (ví dụ <code>gemini-2.5-flash</code> hoặc <code>gemini-2.5-pro</code>) mà không cần sửa code.</li>
+      <li>Mở <code>config/sources.yaml</code> để bật/tắt nguồn, thêm RSS feed hoặc chỉnh <code>max_articles</code>, <code>lookback_hours</code>.</li>
+      <li>Khởi động lại server sau khi chỉnh <code>.env</code>.</li>
+    </ol>
+    <p class="subtitle">Chạy kiểm tra nhanh bằng CLI:</p>
+    <pre>python -m app.cli doctor</pre>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Danh sách nguồn khai báo trong <code>config/sources.yaml</code></h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tên nguồn</th>
+          <th>Nhóm</th>
+          <th>Connector</th>
+          <th>Env Key</th>
+          <th>Trạng thái</th>
+          <th>Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for src in sources %}
+        <tr>
+          <td><code>{{ src.id }}</code></td>
+          <td><strong>{{ src.name }}</strong></td>
+          <td>{{ src.group }}</td>
+          <td><code>{{ src.connector }}</code></td>
+          <td><code>{{ src.api_key_env or '-' }}</code></td>
+          <td>
+            {% if src.status == 'ready' %}
+              <span class="badge badge-ok">ready</span>
+            {% elif src.status == 'disabled' %}
+              <span class="badge badge-muted">disabled</span>
+            {% elif src.status == 'missing_credentials' %}
+              <span class="badge badge-warn">missing_credentials</span>
+            {% else %}
+              <span class="badge badge-err">unsupported</span>
+            {% endif %}
+          </td>
+          <td class="subtitle">{{ src.notes or src.note }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

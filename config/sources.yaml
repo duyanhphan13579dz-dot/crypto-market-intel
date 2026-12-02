@@ -1,0 +1,125 @@
+# =============================================================================
+# Data Sources Configuration - Local Crypto Market Intelligence
+# Edit this file to enable/disable sources, adjust rate limits, or add RSS/APIs.
+# Secrets/API keys MUST stay in .env (referenced via api_key_env), NEVER here.
+# =============================================================================
+
+defaults:
+  max_articles: 30
+  timeout_seconds: 20
+  lookback_hours: 72
+  max_retries: 2
+  retry_backoff_seconds: 1.5
+  min_interval_seconds: 0.5
+
+sources:
+  # --- Crypto News (RSS - works immediately without API keys) ---
+  - id: coindesk_rss
+    name: CoinDesk
+    group: news
+    connector: rss
+    enabled: true
+    url: https://www.coindesk.com/arc/outboundfeeds/rss/
+    max_articles: 25
+    timeout_seconds: 20
+    lookback_hours: 72
+    priority_assets: [BTC, ETH, MACRO]
+    notes: "Official CoinDesk RSS feed."
+
+  - id: cointelegraph_rss
+    name: Cointelegraph
+    group: news
+    connector: rss
+    enabled: true
+    url: https://cointelegraph.com/rss
+    max_articles: 25
+    timeout_seconds: 20
+    lookback_hours: 72
+    priority_assets: [BTC, ETH]
+    notes: "Official Cointelegraph RSS feed."
+
+  - id: theblock_rss
+    name: The Block
+    group: news
+    connector: rss
+    enabled: true
+    url: https://www.theblock.co/rss.xml
+    max_articles: 25
+    timeout_seconds: 20
+    lookback_hours: 72
+    priority_assets: [BTC, ETH, MACRO]
+    notes: "Official The Block RSS feed."
+
+  - id: decrypt_rss
+    name: Decrypt
+    group: news
+    connector: rss
+    enabled: true
+    url: https://decrypt.co/feed
+    max_articles: 20
+    timeout_seconds: 20
+    lookback_hours: 72
+    priority_assets: [BTC, ETH]
+    notes: "Official Decrypt RSS feed."
+
+  # --- Macro / Central Bank (RSS - works immediately without API keys) ---
+  - id: fed_monetary_rss
+    name: Federal Reserve (Monetary Policy)
+    group: macro
+    connector: rss
+    enabled: true
+    url: https://www.federalreserve.gov/feeds/press_monetary.xml
+    max_articles: 15
+    timeout_seconds: 20
+    lookback_hours: 168
+    priority_assets: [MACRO, BTC, ETH]
+    notes: "Official US Federal Reserve press releases affecting global liquidity and rates."
+
+  # --- Social / X (Requires official X API v2 Bearer Token in .env) ---
+  - id: x_crypto_kols
+    name: X (Crypto & Macro Accounts)
+    group: social
+    connector: x_api
+    enabled: false
+    url: https://api.x.com/2
+    api_key_env: X_BEARER_TOKEN
+    max_articles: 25
+    timeout_seconds: 20
+    lookback_hours: 48
+    min_interval_seconds: 1.5
+    options:
+      # Provide either a list_id OR usernames (or search_query).
+      # Example usernames (without @): ["tier10k", "WatcherGuru", "NickTimiraos"]
+      usernames: []
+      list_id: ""
+      search_query: "(BTC OR Bitcoin OR ETH OR Ethereum OR FOMC OR ETF) -is:retweet lang:en"
+    notes: "Uses official X API v2 with X_BEARER_TOKEN. Set enabled: true after adding token to .env."
+
+  # --- On-chain & Analytics (Requires official CryptoQuant API Key in .env) ---
+  - id: cryptoquant_btc_metrics
+    name: CryptoQuant BTC Exchange Flows
+    group: analytics
+    connector: cryptoquant_api
+    enabled: false
+    url: https://api.cryptoquant.com/v1/btc/exchange-flows/netflow
+    api_key_env: CRYPTOQUANT_API_KEY
+    max_articles: 10
+    timeout_seconds: 20
+    lookback_hours: 72
+    options:
+      window: day
+      exchange: all_exchange
+      limit: 5
+    notes: "Uses official CryptoQuant API. Set enabled: true after adding CRYPTOQUANT_API_KEY to .env."
+
+  # --- Unsupported / External Analytics (Explicitly marked unsupported until official feed/API is configured) ---
+  - id: folo_in
+    name: Folo.in
+    group: analytics
+    connector: unsupported
+    enabled: false
+    url: https://folo.in
+    max_articles: 20
+    timeout_seconds: 20
+    lookback_hours: 72
+    notes: "No verified public unauthenticated RSS/API endpoint configured. Do not scrape behind login/paywall. If you have an authorized feed URL, change connector to 'rss' and set url."

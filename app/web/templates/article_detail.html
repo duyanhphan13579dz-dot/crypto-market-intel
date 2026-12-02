@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Chi Tiết Bài Viết #{{ article.id }} — Local Crypto Market Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Bài viết #{{ article.id }}</h1>
+    <p class="subtitle">{{ article.source_name }} • Xuất bản: {{ article.published_at or 'Không rõ' }} • Thu thập: {{ article.fetched_at }}</p>
+  </div>
+  <div class="controls-row">
+    {% if article.original_url %}
+    <a class="btn btn-primary" href="{{ article.original_url }}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a>
+    {% endif %}
+    <form method="post" action="/api/articles/{{ article.id }}/reanalyze">
+      <button class="btn btn-secondary" type="submit">
+        {% if article.manual_reanalyze %}Hủy đánh dấu phân tích lại{% else %}Đánh dấu phân tích lại ở lượt tới{% endif %}
+      </button>
+    </form>
+  </div>
+</div>
+
+<section class="card">
+  <h2>{{ article.title }}</h2>
+  <div class="meta-row">
+    <span class="badge badge-muted">Trạng thái: {{ article.status }}</span>
+    <span class="badge badge-muted">Ngôn ngữ: {{ article.language }}</span>
+    <span class="badge badge-muted">First Run: {{ article.first_run_id }}</span>
+    <span class="badge badge-muted">Last Checked: {{ article.checked_at }}</span>
+    {% if article.retry_count %}
+      <span class="badge badge-warn">Retry count: {{ article.retry_count }}</span>
+    {% endif %}
+  </div>
+
+  {% if article.filter_reason %}
+    <div class="alert alert-warning"><strong>Lý do bị lọc trước Gemini:</strong> {{ article.filter_reason }}</div>
+  {% endif %}
+  {% if article.last_error %}
+    <div class="alert alert-error"><strong>Lỗi gần nhất:</strong> {{ article.last_error }}</div>
+  {% endif %}
+
+  <h3>Tóm tắt / Nội dung thu thập</h3>
+  <p>{{ article.summary or '(Không có tóm tắt)' }}</p>
+  {% if article.content and article.content != article.summary %}
+    <details>
+      <summary style="cursor:pointer; color:var(--accent);">Xem thêm nội dung trích xuất</summary>
+      <p style="margin-top:8px;">{{ article.content }}</p>
+    </details>
+  {% endif %}
+
+  <h3>Dấu vết Deduplication</h3>
+  <ul>
+    <li><strong>URL chuẩn hóa:</strong> <code>{{ article.normalized_url or '(none)' }}</code></li>
+    <li><strong>External ID:</strong> <code>{{ article.external_id or '(none)' }}</code></li>
+    <li><strong>Primary Dedup Key:</strong> <code>{{ article.dedup_key }}</code></li>
+    <li><strong>URL Fingerprint:</strong> <code>{{ article.url_fingerprint or '(none)' }}</code></li>
+    <li><strong>Title Fingerprint:</strong> <code>{{ article.title_fingerprint }}</code></li>
+  </ul>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Phân loại sơ bộ (NLP Adapter)</h3>
+    {% if classification %}
+    <ul>
+      <li><strong>Engine / Model:</strong> <code>{{ classification.engine }}</code> / <code>{{ classification.model_name }}</code></li>
+      <li><strong>Chủ đề chính:</strong> <span class="badge badge-muted">{{ classification.category }}</span></li>
+      <li><strong>Chủ đề phụ:</strong> {{ classification.secondary_categories|join(', ') if classification.secondary_categories else 'Không' }}</li>
+      <li><strong>Sentiment (tham khảo, KHÔNG phải tín hiệu giao dịch):</strong> {{ classification.sentiment_label }} (score={{ '%.3f'|format(classification.sentiment_score) }}, conf={{ '%.2f'|format(classification.confidence) }})</li>
+      <li><strong>Relevance score:</strong> {{ '%.2f'|format(classification.relevance_score) }} | <strong>Spam score:</strong> {{ '%.2f'|format(classification.spam_score) }}</li>
+      <li><strong>Tài sản nhắc tới:</strong> {{ classification.assets_mentioned|join(', ') if classification.assets_mentioned else 'Không rõ' }}</li>
+    </ul>
+    {% else %}
+    <p class="subtitle">Bài viết chưa có bản ghi phân loại NLP.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Kết quả phân tích Gemini</h3>
+    {% if analysis %}
+    <div class="meta-row">
+      <span class="badge badge-tier{{ analysis.tier }}">Tier {{ analysis.tier }}</span>
+      <span class="badge badge-muted">Run: {{ analysis.run_id }}</span>
+      <span class="badge badge-muted">{{ analysis.model_used }} ({{ analysis.mode }})</span>
+    </div>
+    <p><strong>BTC:</strong> {{ analysis.btc_direction }} | <strong>ETH:</strong> {{ analysis.eth_direction }}</p>
+    {% if analysis.detail.tier_rationale %}
+      <p><strong>Lý do Tier:</strong> {{ analysis.detail.tier_rationale }}</p>
+    {% endif %}
+    {% if analysis.detail.fact_vs_inference_note %}
+      <p><strong>Dữ kiện vs Suy luận:</strong> {{ analysis.detail.fact_vs_inference_note }}</p>
+    {% endif %}
+    {% if analysis.detail.brief_summary %}
+      <p><strong>Tóm tắt Tier 3:</strong> {{ analysis.detail.brief_summary }} — {{ analysis.detail.reason_low_impact }}</p>
+    {% endif %}
+    <a class="btn btn-secondary" href="/reports/{{ analysis.run_id }}">Mở báo cáo chứa bài này</a>
+    {% else %}
+    <p class="subtitle">Bài viết chưa được phân tích bởi Gemini (có thể bị lọc nhiễu, dry-run hoặc đang ở trạng thái lỗi).</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

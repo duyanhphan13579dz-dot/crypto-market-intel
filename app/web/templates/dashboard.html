@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Local Crypto Market Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Dashboard Tổng Quan</h1>
+    <p class="subtitle">Hệ thống chỉ thu thập &amp; phân tích khi bạn chủ động nhấn nút quét hoặc chạy lệnh CLI.</p>
+  </div>
+  {% if latest_report %}
+  <a class="btn btn-secondary" href="/reports/{{ latest_report.run_id }}">Mở báo cáo mới nhất</a>
+  {% endif %}
+</div>
+
+{% if not has_gemini_key %}
+<div class="alert alert-warning">
+  <strong>Chưa cấu hình <code>GEMINI_API_KEY</code> trong file <code>.env</code>.</strong>
+  Bạn vẫn có thể quét ở chế độ <strong>Dry-run</strong> (chỉ thu thập + dedup + NLP) hoặc <strong>Mock</strong> (kiểm thử ngoại tuyến không tốn API), hoặc thêm key vào <code>.env</code> để chạy phân tích live với <code>{{ gemini_model }}</code>.
+</div>
+{% endif %}
+
+<section class="card">
+  <h2>Quét tin thủ công</h2>
+  <p class="subtitle" style="margin-bottom: 14px;">
+    Model Gemini: <code>{{ gemini_model }}</code> | NLP Engine: <code>{{ nlp_engine }}</code> | Nguồn sẵn sàng: <strong>{{ ready_count }}</strong> / {{ sources|length }}
+  </p>
+
+  <div class="controls-row" style="margin-bottom: 14px;">
+    <button
+      id="scan-trigger-btn"
+      class="btn btn-primary"
+      data-active-run-id="{{ active_run_id or '' }}"
+    >
+      Quét tin mới nhất
+    </button>
+
+    <label class="checkbox-label">
+      <input type="checkbox" id="opt-dry-run" />
+      <span>Dry-run (không gọi Gemini)</span>
+    </label>
+
+    <label class="checkbox-label">
+      <input type="checkbox" id="opt-mock" {% if not has_gemini_key %}checked{% endif %} />
+      <span>Chế độ Mock (test không tốn API)</span>
+    </label>
+
+    <label class="checkbox-label">
+      <input type="checkbox" id="opt-retry-failed" />
+      <span>Thử phân tích lại bài từng lỗi</span>
+    </label>
+  </div>
+
+  <div id="scan-progress-panel" style="display:none; margin-top: 14px;">
+    <div id="scan-live-status" style="font-weight: 600; margin-bottom: 8px;">Đang khởi tạo...</div>
+    <div id="scan-progress-log" class="progress-log"></div>
+    <div id="scan-source-errors" class="alert alert-warning" style="display:none; margin-top: 12px;"></div>
+    <div id="scan-result-summary" class="alert alert-info" style="display:none; margin-top: 12px;"></div>
+  </div>
+</section>
+
+<section class="grid grid-4" style="margin-bottom: 16px;">
+  <div class="card">
+    <div class="stat-label">Nguồn dữ liệu</div>
+    <div class="stat-value">{{ enabled_count }} / {{ sources|length }}</div>
+    <div class="stat-sub">Đang bật: {{ enabled_count }} • Tắt: {{ disabled_count }} • Sẵn sàng: {{ ready_count }}</div>
+  </div>
+
+  <div class="card">
+    <div class="stat-label">Lần quét gần nhất</div>
+    {% if latest_run %}
+      <div class="stat-value" style="font-size:1.15rem;">{{ latest_run.status }}</div>
+      <div class="stat-sub">{{ latest_run.started_at }} ({{ latest_run.trigger_source }} • {{ latest_run.mode }})</div>
+    {% else %}
+      <div class="stat-value" style="font-size:1.15rem;">Chưa chạy</div>
+      <div class="stat-sub">Nhấn "Quét tin mới nhất" để bắt đầu</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="stat-label">Lượt quét gần nhất (Mới / Trùng / Lọc)</div>
+    {% if latest_run %}
+      <div class="stat-value">{{ latest_run.articles_new }} / {{ latest_run.articles_duplicate }} / {{ latest_run.articles_filtered }}</div>
+      <div class="stat-sub">Tổng thu thập: {{ latest_run.articles_fetched }} • Phân tích: {{ latest_run.articles_analyzed }}</div>
+    {% else %}
+      <div class="stat-value">0 / 0 / 0</div>
+      <div class="stat-sub">Chưa có dữ liệu</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="stat-label">Kho SQLite cục bộ</div>
+    <div class="stat-value">{{ stats.total_articles }} bài</div>
+    <div class="stat-sub">{{ stats.total_runs }} lượt quét • {{ stats.total_reports }} báo cáo đã lưu</div>
+  </div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Trạng thái nguồn (<code>config/sources.yaml</code>)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nguồn</th>
+            <th>Connector</th>
+            <th>Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for src in sources %}
+          <tr>
+            <td><strong>{{ src.name }}</strong><br /><span class="subtitle">{{ src.id }}</span></td>
+            <td><code>{{ src.connector }}</code></td>
+            <td>
+              {% if src.status == 'ready' %}
+                <span class="badge badge-ok">Sẵn sàng</span>
+              {% elif src.status == 'disabled' %}
+                <span class="badge badge-muted">Đã tắt</span>
+              {% elif src.status == 'missing_credentials' %}
+                <span class="badge badge-warn">Thiếu API key</span>
+              {% else %}
+                <span class="badge badge-err">Chưa hỗ trợ</span>
+              {% endif %}
+              <div class="stat-sub">{{ src.note }}</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Tóm tắt báo cáo gần nhất</h3>
+    {% if latest_report %}
+      <div class="meta-row">
+        <span>Run: <code>{{ latest_report.run_id }}</code></span>
+        <span>Model: <code>{{ latest_report.model_used }}</code></span>
+        <span>Chế độ: <code>{{ latest_report.mode }}</code></span>
+      </div>
+      {% if latest_report.mode == 'mock' %}
+        <div class="alert alert-warning">Đây là báo cáo tạo ở chế độ MOCK kiểm thử ngoại tuyến, không phải phân tích live từ Gemini.</div>
+      {% endif %}
+      <p>{{ latest_report.executive_summary }}</p>
+      <a class="btn btn-primary" href="/reports/{{ latest_report.run_id }}">Xem đầy đủ báo cáo</a>
+    {% else %}
+      <div class="empty-state">
+        Chưa có báo cáo nào được tạo.<br />
+        Nhấn <strong>Quét tin mới nhất</strong> ở trên để chạy lượt quét đầu tiên.
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

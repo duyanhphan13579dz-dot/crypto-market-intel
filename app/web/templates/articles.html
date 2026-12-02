@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Kho Bài Viết — Local Crypto Market Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Kho Bài Viết &amp; Dấu Vết Deduplication</h1>
+    <p class="subtitle">Kiểm tra trạng thái từng bài viết trong SQLite (discovered, checked, classified, filtered_out, analyzed, failed).</p>
+  </div>
+</div>
+
+<section class="card">
+  <form method="get" action="/articles" class="controls-row">
+    <select name="run_id">
+      <option value="">Tất cả lượt quét</option>
+      {% for r in runs %}
+      <option value="{{ r.id }}" {% if filters.run_id == r.id %}selected{% endif %}>{{ r.id }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="source_id">
+      <option value="">Tất cả nguồn</option>
+      {% for s in sources %}
+      <option value="{{ s.id }}" {% if filters.source_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="status">
+      <option value="">Tất cả trạng thái</option>
+      {% for st in ['discovered', 'checked', 'classified', 'filtered_out', 'analyzed', 'failed'] %}
+      <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="category">
+      <option value="">Tất cả chủ đề NLP</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="asset">
+      <option value="">Tất cả tài sản</option>
+      {% for a in ['BTC', 'ETH', 'MACRO', 'STABLECOIN', 'SOL', 'XRP'] %}
+      <option value="{{ a }}" {% if filters.asset == a %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+
+    <button class="btn btn-primary" type="submit">Lọc</button>
+    <a class="btn btn-secondary" href="/articles">Xóa lọc</a>
+  </form>
+</section>
+
+<section class="card">
+  {% if articles %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tiêu đề &amp; Nguồn</th>
+          <th>Trạng thái</th>
+          <th>NLP sơ bộ</th>
+          <th>Gemini Tier / BTC / ETH</th>
+          <th>Thời điểm</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for art in articles %}
+        <tr>
+          <td><a href="/articles/{{ art.id }}">#{{ art.id }}</a></td>
+          <td>
+            <a href="/articles/{{ art.id }}"><strong>{{ art.title }}</strong></a>
+            <div class="subtitle">
+              {{ art.source_name }}
+              {% if art.original_url %}
+              • <a href="{{ art.original_url }}" target="_blank" rel="noopener noreferrer">Link gốc ↗</a>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <span class="badge {% if art.status == 'analyzed' %}badge-ok{% elif art.status == 'failed' %}badge-err{% elif art.status == 'filtered_out' %}badge-muted{% else %}badge-warn{% endif %}">
+              {{ art.status }}
+            </span>
+            {% if art.manual_reanalyze %}
+              <div class="stat-sub" style="color:#7dd3fc;">Đã hẹn phân tích lại</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if art.nlp_category %}
+              <span class="badge badge-muted">{{ art.nlp_category }}</span>
+              <div class="stat-sub">{{ art.nlp_sentiment_label }} ({{ '%.2f'|format(art.nlp_sentiment_score or 0) }})</div>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            {% if art.analysis_tier %}
+              <span class="badge badge-tier{{ art.analysis_tier }}">Tier {{ art.analysis_tier }}</span>
+              <div class="stat-sub">BTC: {{ art.analysis_btc_direction }} • ETH: {{ art.analysis_eth_direction }}</div>
+            {% else %}
+              <span class="subtitle">-</span>
+            {% endif %}
+          </td>
+          <td class="subtitle">{{ art.published_at or art.fetched_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">Không tìm thấy bài viết nào khớp điều kiện lọc.</div>
+  {% endif %}
+</section>
+{% endblock %}

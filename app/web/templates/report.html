@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}Báo Cáo Thị Trường — Local Crypto Market Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Báo Cáo Tình Báo Thị Trường</h1>
+    <p class="subtitle">Phân tầng tác động Tier 1 / Tier 2 / Tier 3, tách chiều hướng BTC &amp; ETH và phân biệt Loại 1 / Loại 2.</p>
+  </div>
+  {% if all_reports %}
+  <form method="get" action="/reports" class="controls-row">
+    <label for="run-select" class="subtitle">Lần quét:</label>
+    <select id="run-select" name="run_id" onchange="this.form.submit()">
+      {% for rep in all_reports %}
+      <option value="{{ rep.run_id }}" {% if enriched and enriched.report.run_id == rep.run_id %}selected{% endif %}>
+        {{ rep.run_id }} ({{ rep.mode }} • {{ rep.article_count }} bài)
+      </option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</div>
+
+{% if not enriched %}
+<div class="card empty-state">
+  {% if requested_run_id %}
+    Không tìm thấy báo cáo cho lượt quét <code>{{ requested_run_id }}</code>.
+  {% else %}
+    Chưa có báo cáo nào trong cơ sở dữ liệu. Hãy về <a href="/">Dashboard</a> để chạy lượt quét đầu tiên.
+  {% endif %}
+</div>
+{% else %}
+
+{% set rep = enriched.report %}
+{% set run = enriched.run %}
+{% set data = enriched.data %}
+
+{% if rep.mode == 'mock' %}
+<div class="alert alert-warning">
+  <strong>CHẾ ĐỘ MOCK / TEST MODE:</strong> Báo cáo này được tạo bằng bộ mô phỏng ngoại tuyến để kiểm thử kỹ thuật, KHÔNG phải phân tích live từ Gemini API.
+</div>
+{% endif %}
+
+<div class="alert alert-info">
+  <strong>Tuyên bố miễn trừ:</strong> {{ data.disclaimer }}
+</div>
+
+<section class="card">
+  <div class="meta-row">
+    <span>Run ID: <code>{{ rep.run_id }}</code></span>
+    <span>Thời điểm (UTC): <strong>{{ rep.created_at }}</strong></span>
+    <span>Model: <code>{{ rep.model_used }}</code></span>
+    <span>Chế độ: <code>{{ rep.mode }}</code></span>
+    <span>Số bài phân tích: <strong>{{ rep.article_count }}</strong></span>
+  </div>
+  <h2>1. Tóm tắt điều hành</h2>
+  <p>{{ data.executive_summary }}</p>
+
+  <div class="impact-grid">
+    <div class="impact-box">
+      <strong>Trạng thái chung BTC</strong>
+      <p style="margin:6px 0 0;">{{ data.btc_overall_state }}</p>
+    </div>
+    <div class="impact-box">
+      <strong>Trạng thái chung ETH</strong>
+      <p style="margin:6px 0 0;">{{ data.eth_overall_state }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Bộ lọc tin trong báo cáo</h3>
+  <form method="get" action="/reports/{{ rep.run_id }}" class="controls-row">
+    <select name="tier">
+      <option value="">Tất cả Tier</option>
+      <option value="1" {% if filters.tier == '1' %}selected{% endif %}>Tier 1 — Tác động mạnh</option>
+      <option value="2" {% if filters.tier == '2' %}selected{% endif %}>Tier 2 — Tác động trung bình</option>
+      <option value="3" {% if filters.tier == '3' %}selected{% endif %}>Tier 3 — Nhiễu / ít tác động</option>
+    </select>
+
+    <select name="category">
+      <option value="">Tất cả chủ đề NLP</option>
+      {% for cat in enriched.available_categories %}
+      <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="asset">
+      <option value="">Tất cả tài sản</option>
+      {% for asset_opt in ['BTC', 'ETH', 'MACRO', 'STABLECOIN', 'SOL', 'XRP'] %}
+      <option value="{{ asset_opt }}" {% if filters.asset == asset_opt %}selected{% endif %}>{{ asset_opt }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="source_id">
+      <option value="">Tất cả nguồn</option>
+      {% for sid, sname in enriched.available_sources %}
+      <option value="{{ sid }}" {% if filters.source_id == sid %}selected{% endif %}>{{ sname }}</option>
+      {% endfor %}
+    </select>
+
+    <button class="btn btn-primary" type="submit">Lọc</button>
+    <a class="btn btn-secondary" href="/reports/{{ rep.run_id }}">Xóa lọc</a>
+  </form>
+</section>
+
+{% macro direction_badge(direction) -%}
+  {% if direction == 'Bullish' %}
+    <span class="badge badge-bullish">Bullish</span>
+  {% elif direction == 'Bearish' %}
+    <span class="badge badge-bearish">Bearish</span>
+  {% else %}
+    <span class="badge badge-neutral">Neutral/Mixed</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro render_tier_card(item, css_class, tier_badge_class) %}
+<article class="card {{ css_class }}">
+  <div class="meta-row">
+    <span class="badge {{ tier_badge_class }}">Tier {{ item.tier }}</span>
+    {% if item.info_nature == 'type_2_structural_trend' %}
+      <span class="badge badge-type2">Loại 2 – Cấu trúc / Xu hướng chính</span>
+    {% else %}
+      <span class="badge badge-type1">Loại 1 – Làn sóng ngắn hạn / Tin nhiễu</span>
+    {% endif %}
+    <span class="badge badge-muted">{{ item.nlp_category }}</span>
+    <span class="badge badge-muted">{{ item.verification_status }}</span>
+    <span>{{ item.source_name }}</span>
+    <span>• {{ item.published_at }}</span>
+  </div>
+
+  <h3 style="margin-bottom:6px;">{{ item.title_summary_vi }}</h3>
+  <p class="subtitle" style="margin-bottom:10px;">Tiêu đề gốc: {{ item.article_title }}</p>
+
+  <p><strong>Lý do xếp Tier {{ item.tier }}:</strong> {{ item.tier_rationale }}</p>
+
+  <div>
+    <strong>Dữ kiện chính từ nguồn:</strong>
+    <ul>
+      {% for fact in item.key_facts %}
+      <li>{{ fact }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="impact-grid">
+    <div class="impact-box">
+      <div class="meta-row" style="margin-bottom:6px;">
+        <strong>BTC:</strong> {{ direction_badge(item.btc_impact.direction) }}
+        <span class="badge badge-muted">Confidence: {{ item.btc_impact.confidence }}</span>
+        <span class="badge badge-muted">{{ item.btc_impact.evidence_basis }}</span>
+      </div>
+      <div>{{ item.btc_impact.transmission_mechanism }}</div>
+    </div>
+
+    <div class="impact-box">
+      <div class="meta-row" style="margin-bottom:6px;">
+        <strong>ETH:</strong> {{ direction_badge(item.eth_impact.direction) }}
+        <span class="badge badge-muted">Confidence: {{ item.eth_impact.confidence }}</span>
+        <span class="badge badge-muted">{{ item.eth_impact.evidence_basis }}</span>
+      </div>
+      <div>{{ item.eth_impact.transmission_mechanism }}</div>
+    </div>
+  </div>
+
+  {% if item.crowd_inference_chain %}
+  <div class="chain-box">
+    <strong>Chuỗi suy diễn đám đông (Loại 1):</strong> {{ item.crowd_inference_chain }}
+  </div>
+  {% endif %}
+
+  {% if item.structural_channel_and_horizon %}
+  <div class="structural-box">
+    <strong>Kênh tác động cấu trúc &amp; khung thời gian (Loại 2):</strong> {{ item.structural_channel_and_horizon }}
+  </div>
+  {% endif %}
+
+  <p><strong>Dữ kiện vs Suy luận:</strong> {{ item.fact_vs_inference_note }}</p>
+  <p><strong>Điểm bất định / Chưa xác minh:</strong> {{ item.uncertainty_and_unverified }}</p>
+
+  <div class="meta-row" style="margin-top:10px; margin-bottom:0;">
+    <a href="/articles/{{ item.article_id }}">Chi tiết bài viết #{{ item.article_id }}</a>
+    {% if item.source_url %}
+    <span>•</span>
+    <a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Mở link bài gốc ↗</a>
+    {% endif %}
+  </div>
+</article>
+{% endmacro %}
+
+<section>
+  <h2>2. Tier 1 — Tác động mạnh ({{ enriched.tier1_items|length }})</h2>
+  {% if enriched.tier1_items %}
+    {% for item in enriched.tier1_items %}
+      {{ render_tier_card(item, 'tier1-card', 'badge-tier1') }}
+    {% endfor %}
+  {% else %}
+    <div class="card subtitle">Không có tin Tier 1 khớp bộ lọc hiện tại.</div>
+  {% endif %}
+</section>
+
+<section>
+  <h2>3. Tier 2 — Tác động trung bình ({{ enriched.tier2_items|length }})</h2>
+  {% if enriched.tier2_items %}
+    {% for item in enriched.tier2_items %}
+      {{ render_tier_card(item, 'tier2-card', 'badge-tier2') }}
+    {% endfor %}
+  {% else %}
+    <div class="card subtitle">Không có tin Tier 2 khớp bộ lọc hiện tại.</div>
+  {% endif %}
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Yếu tố vĩ mô đáng chú ý</h3>
+    <ul>
+      {% for f in data.macro_factors %}
+      <li>{{ f }}</li>
+      {% else %}
+      <li class="subtitle">Không có yếu tố vĩ mô nổi bật trong lô dữ liệu này.</li>
+      {% endfor %}
+    </ul>
+
+    <h3>Catalyst sắp tới</h3>
+    <ul>
+      {% for c in data.upcoming_catalysts %}
+      <li>{{ c }}</li>
+      {% else %}
+      <li class="subtitle">Chưa có catalyst cụ thể được nêu trong nguồn đầu vào.</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Dòng tiền tổ chức / ETF / Stablecoin</h3>
+    <p>{{ data.institutional_etf_stablecoin_flows }}</p>
+
+    <h3>On-chain, Phái sinh &amp; Mạng lưới</h3>
+    <p>{{ data.onchain_derivatives_network }}</p>
+  </div>
+</section>
+
+<section>
+  <h2>4. Kịch bản thị trường</h2>
+  <div class="grid grid-3">
+    {% for label, cls, sc in [
+      ('Tích cực (Bullish)', 'badge-bullish', data.scenarios.bullish_case),
+      ('Cơ sở (Base)', 'badge-neutral', data.scenarios.base_case),
+      ('Tiêu cực (Bearish)', 'badge-bearish', data.scenarios.bearish_case)
+    ] %}
+    <div class="card">
+      <span class="badge {{ cls }}">{{ label }}</span>
+      <h3 style="margin-top:10px;">{{ sc.title }}</h3>
+      <p>{{ sc.description }}</p>
+      <p><strong>Điều kiện xác nhận:</strong></p>
+      <ul>
+        {% for s in sc.confirmation_signals %}<li>{{ s }}</li>{% endfor %}
+      </ul>
+      <p><strong>Điều kiện vô hiệu:</strong></p>
+      <ul>
+        {% for inv in sc.invalidation_conditions %}<li>{{ inv }}</li>{% endfor %}
+      </ul>
+      <div class="subtitle">Bài nguồn: {{ sc.supporting_article_ids }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>5. Điểm chưa chắc chắn &amp; Dữ liệu còn thiếu</h2>
+  <ul>
+    {% for u in data.uncertainties_and_data_gaps %}
+    <li>{{ u }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>6. Tier 3 — Nhiễu / Ít tác động ({{ enriched.tier3_items|length }})</h2>
+  {% if enriched.tier3_items %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tóm tắt ngắn</th>
+          <th>Lý do xếp Tier 3</th>
+          <th>Nguồn</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in enriched.tier3_items %}
+        <tr>
+          <td><a href="/articles/{{ item.article_id }}">#{{ item.article_id }}</a></td>
+          <td>{{ item.brief_summary }}</td>
+          <td class="subtitle">{{ item.reason_low_impact }}</td>
+          <td>
+            {{ item.source_name }}
+            {% if item.source_url %}
+              <br /><a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">Link gốc ↗</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="subtitle">Không có tin Tier 3 khớp bộ lọc hiện tại.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
